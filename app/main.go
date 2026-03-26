@@ -1,36 +1,49 @@
 package main
 
 import (
-	"fmt"
 	"bufio"
+	"fmt"
 	"os"
 	"strings"
 )
 
-
 func main() {
-	
-	fmt.Print("$ ")
-
 	scanner := bufio.NewScanner(os.Stdin)
-	for scanner.Scan() {
-		line := scanner.Text()
-
-		command := strings.Split(line, " ")[0]
-		args := strings.Join(strings.Split(line, " ")[1:], " ")
-
-		if command == "exit" {
+	for {
+		fmt.Print("$ ")
+		if !scanner.Scan() {
 			break
 		}
 
-		if command == "echo" {
-			fmt.Println(args)
-			fmt.Print("$ ")
+		line := scanner.Text()
+		fields := strings.Fields(line)
+
+		if len(fields) == 0 {
 			continue
 		}
 
-		fmt.Printf("%s: command not found", line)
-		fmt.Print("\n$ ")
+		command := fields[0]
+		args := strings.Join(fields[1:], " ")
+
+		switch command {
+		case "exit":
+			return
+		case "echo":
+			fmt.Println(args)
+		case "type":
+			switch args {
+			case "echo":
+				fmt.Println("echo is a shell builtin")
+			case "type":
+				fmt.Println("type is a shell builtin")
+			case "exit":
+				fmt.Println("exit is a shell builtin")
+			default:
+				fmt.Printf("%s: command not found\n", args)
+			}
+		default:
+			fmt.Printf("%s: command not found\n", line)
+		}
 	}
 
 	if err := scanner.Err(); err != nil {
