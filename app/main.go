@@ -39,10 +39,10 @@ func main() {
 			case "exit":
 				fmt.Println("exit is a shell builtin")
 			default:
-				fmt.Printf("%s: command not found\n", args)
+				fmt.Printf("%s: not found\n", args)
 			}
 		default:
-			fmt.Printf("%s: not found\n", line)
+			fmt.Printf("%s: command not found\n", line)
 		}
 	}
 
