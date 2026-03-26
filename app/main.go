@@ -14,6 +14,11 @@ func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
 		line := scanner.Text()
+
+		if line == "exit" {
+			break
+		}
+
 		fmt.Printf("%s: command not found", line)
 		fmt.Print("\n$ ")
 	}
