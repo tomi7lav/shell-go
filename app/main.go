@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"bufio"
 	"os"
+	"strings"
 )
 
 
@@ -15,8 +16,17 @@ func main() {
 	for scanner.Scan() {
 		line := scanner.Text()
 
-		if line == "exit" {
+		command := strings.Split(line, " ")[0]
+		args := strings.Join(strings.Split(line, " ")[1:], " ")
+
+		if command == "exit" {
 			break
+		}
+
+		if command == "echo" {
+			fmt.Println(args)
+			fmt.Print("$ ")
+			continue
 		}
 
 		fmt.Printf("%s: command not found", line)
