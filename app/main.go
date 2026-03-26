@@ -42,7 +42,7 @@ func main() {
 				fmt.Printf("%s: command not found\n", args)
 			}
 		default:
-			fmt.Printf("%s: command not found\n", line)
+			fmt.Printf("%s: not found\n", line)
 		}
 	}
 
