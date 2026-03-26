@@ -4,11 +4,19 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 )
 
 func main() {
+	builtins := map[string]bool{
+		"echo": true,
+		"type": true,
+		"exit": true,
+	}
+
 	scanner := bufio.NewScanner(os.Stdin)
+
 	for {
 		fmt.Print("$ ")
 		if !scanner.Scan() {
@@ -31,18 +39,24 @@ func main() {
 		case "echo":
 			fmt.Println(args)
 		case "type":
-			switch args {
-			case "echo":
-				fmt.Println("echo is a shell builtin")
-			case "type":
-				fmt.Println("type is a shell builtin")
-			case "exit":
-				fmt.Println("exit is a shell builtin")
-			default:
-				fmt.Printf("%s: not found\n", args)
+			if len(fields) < 2 {
+				fmt.Println("type: missing argument")
+				continue
+			}
+
+			target := fields[1]
+			if builtins[target] {
+				fmt.Printf("%s is a shell builtin\n", target)
+			} else {
+				fullPath, err := exec.LookPath(target)
+				if err != nil {
+					fmt.Printf("%s: not found\n", target)
+				} else {
+					fmt.Printf("%s is %s\n", target, fullPath)
+				}
 			}
 		default:
-			fmt.Printf("%s: command not found\n", line)
+			fmt.Printf("%s: command not found\n", command)
 		}
 	}
 
