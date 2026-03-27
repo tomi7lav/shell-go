@@ -8,15 +8,12 @@ import (
 	"strings"
 )
 
-func parseCommandAndArgs(line string) (string, string) {
-	split := strings.Split(line, " ")
-	command, args := split[0], strings.Join(split[1:], " ")
+func parseTokens(args string) string {
 	processedArgs := []rune{}
 	inQuote := false
 	var prevChar rune
 
 	for _, char := range args {
-	
 		if char == '\'' && !inQuote {
 			inQuote = true
 			continue
@@ -42,7 +39,7 @@ func parseCommandAndArgs(line string) (string, string) {
 		}
 	}
 
-	return command, string(processedArgs)
+	return string(processedArgs)
 
 }
 
@@ -64,14 +61,16 @@ func main() {
 		}
 
 		line := scanner.Text()
-		command, args := parseCommandAndArgs(line)
+		split := strings.Split(line, " ")
+		command := split[0]
+		args := strings.Join(split[1:], " ")
 
 		switch command {
 		case "exit":
 			return
 		case "echo":
-			
-			fmt.Println(strings.Trim(args, "'"))
+			parsedArgs := parseTokens(args)
+			fmt.Println(parsedArgs)
 		case "type":
 			if args == "" {
 				fmt.Println("type: missing operand")
@@ -117,13 +116,14 @@ func main() {
 			}
 			fmt.Println(dir)
 		default:
+			fmt.Println("command:", command, ", args:", args)
 			_, err := exec.LookPath(command)
 			if err != nil {
 				fmt.Printf("%s: command not found\n", command)
 				continue
 			}
 			
-			output, err := exec.Command(command, strings.Split(args, " ")...).Output()
+			output, err := exec.Command(command, parseTokens(args)).Output()
 			if err != nil {
 				fmt.Printf("%s: command not executed\n", err)
 				continue
