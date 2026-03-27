@@ -13,6 +13,7 @@ func main() {
 		"echo": true,
 		"type": true,
 		"exit": true,
+		"pwd": true,
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -55,6 +56,13 @@ func main() {
 					fmt.Printf("%s is %s\n", target, fullPath)
 				}
 			}
+		case "pwd":
+			dir, err := os.Getwd()
+			if err != nil {
+				fmt.Println("pwd: error getting current directory")
+				continue
+			}
+			fmt.Println(dir)
 		default:
 			_, err := exec.LookPath(command)
 			if err != nil {
