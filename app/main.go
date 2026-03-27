@@ -14,6 +14,7 @@ func main() {
 		"type": true,
 		"exit": true,
 		"pwd": true,
+		"cd": true,
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -55,6 +56,22 @@ func main() {
 				} else {
 					fmt.Printf("%s is %s\n", target, fullPath)
 				}
+			}
+		case "cd":
+			if len(fields) < 2 {
+				fmt.Println("cd: missing argument")
+				continue
+			}
+			dir := fields[1]
+			_, err := os.Stat(dir)
+			if err != nil {
+				fmt.Println("cd: %s: No such file or directory", dir)
+				continue
+			}
+			err = os.Chdir(dir)
+			if err != nil {
+				fmt.Println("cd: error changing directory")
+				continue
 			}
 		case "pwd":
 			dir, err := os.Getwd()
