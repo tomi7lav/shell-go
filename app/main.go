@@ -65,7 +65,7 @@ func main() {
 			dir := fields[1]
 			_, err := os.Stat(dir)
 			if err != nil {
-				fmt.Println("cd: %s: No such file or directory", dir)
+				fmt.Printf("cd: %s: No such file or directory\n", dir)
 				continue
 			}
 			err = os.Chdir(dir)
