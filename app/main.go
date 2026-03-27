@@ -116,7 +116,6 @@ func main() {
 			}
 			fmt.Println(dir)
 		default:
-			fmt.Println("command:", command, ", args:", args)
 			_, err := exec.LookPath(command)
 			if err != nil {
 				fmt.Printf("%s: command not found\n", command)
