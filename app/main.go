@@ -8,39 +8,31 @@ import (
 	"strings"
 )
 
-func parseTokens(args string) string {
-	processedArgs := []rune{}
-	inQuote := false
-	var prevChar rune
+func parseTokens(line string) []string {
+	tokens := []string{}
+	current := []rune{}
+	inSingleQuote := false
 
-	for _, char := range args {
-		if char == '\'' && !inQuote {
-			inQuote = true
-			continue
-		} else if char == '\'' && inQuote {
-			inQuote = false
-			continue
-		}
-		// fmt.Println(!inQuote, char == ' ', prevChar == ' ', "char: ", char, "prevChar: ", prevChar)
-		if inQuote && char == ' ' {
-			processedArgs = append(processedArgs, char)
-			prevChar = char
-		} else if !inQuote && char == ' ' && prevChar != ' ' {
-			// fmt.Println("adding space")
-			processedArgs = append(processedArgs, char)
-			prevChar = char
-			continue
-		} else if !inQuote && char == ' ' && prevChar == ' ' {
-			// fmt.Println("skipping space")
-			continue
-		} else {
-			processedArgs = append(processedArgs, char)
-			prevChar = char
+	flush := func() {
+		if len(current) > 0 {
+			tokens = append(tokens, string(current))
+			current = current[:0]
 		}
 	}
 
-	return string(processedArgs)
+	for _, ch := range line {
+		switch {
+		case ch == '\'':
+			inSingleQuote = !inSingleQuote
+		case ch == ' ' && !inSingleQuote:
+			flush()
+		default:
+			current = append(current, ch)
+		}
+	}
 
+	flush()
+	return tokens
 }
 
 func main() {
@@ -61,22 +53,24 @@ func main() {
 		}
 
 		line := scanner.Text()
-		split := strings.Split(line, " ")
-		command := split[0]
-		args := strings.Join(split[1:], " ")
+		tokens := parseTokens(line)
+		if len(tokens) == 0 {
+			continue
+		}
+		command := tokens[0]
+		args := tokens[1:]
 
 		switch command {
 		case "exit":
 			return
 		case "echo":
-			parsedArgs := parseTokens(args)
-			fmt.Println(parsedArgs)
+			fmt.Println(strings.Join(args, " "))
 		case "type":
-			if args == "" {
+			if len(args) == 0 {
 				fmt.Println("type: missing operand")
 				continue
 			}
-			target := args
+			target := args[0]
 			if builtins[target] {
 				fmt.Printf("%s is a shell builtin\n", target)
 			} else {
@@ -88,11 +82,11 @@ func main() {
 				}
 			}
 		case "cd":
-			if args == "" {
+			if len(args) == 0 {
 				fmt.Println("cd: missing operand")
 				continue
 			}
-			dir := args
+			dir := args[0]
 
 			if dir == "~" {
 				dir = os.Getenv("HOME")
@@ -121,13 +115,15 @@ func main() {
 				fmt.Printf("%s: command not found\n", command)
 				continue
 			}
-			
-			output, err := exec.Command(command, parseTokens(args)).Output()
-			if err != nil {
-				fmt.Printf("%s: command not executed\n", err)
+
+			cmd := exec.Command(command, args...)
+			cmd.Stdin = os.Stdin
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+			if err := cmd.Run(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
 				continue
 			}
-			fmt.Println(strings.TrimSpace(string(output)))
 		}
 	}
 
