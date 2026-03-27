@@ -63,6 +63,11 @@ func main() {
 				continue
 			}
 			dir := fields[1]
+
+			if dir == "~" {
+				dir = os.Getenv("HOME")
+			}
+			
 			_, err := os.Stat(dir)
 			if err != nil {
 				fmt.Printf("cd: %s: No such file or directory\n", dir)
