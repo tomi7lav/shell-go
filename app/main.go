@@ -8,6 +8,44 @@ import (
 	"strings"
 )
 
+func parseCommandAndArgs(line string) (string, string) {
+	split := strings.Split(line, " ")
+	command, args := split[0], strings.Join(split[1:], " ")
+	processedArgs := []rune{}
+	inQuote := false
+	var prevChar rune
+
+	for _, char := range args {
+	
+		if char == '\'' && !inQuote {
+			inQuote = true
+			continue
+		} else if char == '\'' && inQuote {
+			inQuote = false
+			continue
+		}
+		// fmt.Println(!inQuote, char == ' ', prevChar == ' ', "char: ", char, "prevChar: ", prevChar)
+		if inQuote && char == ' ' {
+			processedArgs = append(processedArgs, char)
+			prevChar = char
+		} else if !inQuote && char == ' ' && prevChar != ' ' {
+			// fmt.Println("adding space")
+			processedArgs = append(processedArgs, char)
+			prevChar = char
+			continue
+		} else if !inQuote && char == ' ' && prevChar == ' ' {
+			// fmt.Println("skipping space")
+			continue
+		} else {
+			processedArgs = append(processedArgs, char)
+			prevChar = char
+		}
+	}
+
+	return command, string(processedArgs)
+
+}
+
 func main() {
 	builtins := map[string]bool{
 		"echo": true,
@@ -26,27 +64,20 @@ func main() {
 		}
 
 		line := scanner.Text()
-		fields := strings.Fields(line)
-
-		if len(fields) == 0 {
-			continue
-		}
-
-		command := fields[0]
-		args := strings.Join(fields[1:], " ")
+		command, args := parseCommandAndArgs(line)
 
 		switch command {
 		case "exit":
 			return
 		case "echo":
-			fmt.Println(args)
+			
+			fmt.Println(strings.Trim(args, "'"))
 		case "type":
-			if len(fields) < 2 {
-				fmt.Println("type: missing argument")
+			if args == "" {
+				fmt.Println("type: missing operand")
 				continue
 			}
-
-			target := fields[1]
+			target := args
 			if builtins[target] {
 				fmt.Printf("%s is a shell builtin\n", target)
 			} else {
@@ -58,16 +89,16 @@ func main() {
 				}
 			}
 		case "cd":
-			if len(fields) < 2 {
-				fmt.Println("cd: missing argument")
+			if args == "" {
+				fmt.Println("cd: missing operand")
 				continue
 			}
-			dir := fields[1]
+			dir := args
 
 			if dir == "~" {
 				dir = os.Getenv("HOME")
 			}
-			
+
 			_, err := os.Stat(dir)
 			if err != nil {
 				fmt.Printf("cd: %s: No such file or directory\n", dir)
