@@ -56,7 +56,18 @@ func main() {
 				}
 			}
 		default:
-			fmt.Printf("%s: command not found\n", command)
+			_, err := exec.LookPath(command)
+			if err != nil {
+				fmt.Printf("%s: command not found\n", command)
+				continue
+			}
+			
+			output, err := exec.Command(command, strings.Split(args, " ")...).Output()
+			if err != nil {
+				fmt.Printf("%s: command not executed\n", err)
+				continue
+			}
+			fmt.Println(strings.TrimSpace(string(output)))
 		}
 	}
 
