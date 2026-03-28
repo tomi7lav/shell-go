@@ -27,7 +27,7 @@ func parseTokens(line string) []string {
 			case inBackslash && ch == '\\':
 				inBackslash = false
 				current = append(current, '\\')
-			case ch == '\\':
+			case ch == '\\' && !inSingleQuote && !inDoubleQuote:
 				inBackslash = true
 			case ch == '\'' && !inDoubleQuote && !inBackslash:
 				inSingleQuote = !inSingleQuote
