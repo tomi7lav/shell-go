@@ -13,6 +13,7 @@ func parseTokens(line string) []string {
 	current := []rune{}
 	inSingleQuote := false
 	inDoubleQuote := false
+	inBackslash := false
 
 	flush := func() {
 		if len(current) > 0 {
@@ -23,15 +24,25 @@ func parseTokens(line string) []string {
 
 	for _, ch := range line {
 		switch {
-		case ch == '\'' && !inDoubleQuote:
-			inSingleQuote = !inSingleQuote
-		case ch == '"':
-			inDoubleQuote = !inDoubleQuote
-		case ch == ' ' && !inSingleQuote && !inDoubleQuote:
-			flush()
-		default:
-			current = append(current, ch)
+			case inBackslash && ch == '\\':
+				inBackslash = false
+				current = append(current, '\\')
+			case ch == '\\':
+				inBackslash = true
+			case ch == '\'' && !inDoubleQuote && !inBackslash:
+				inSingleQuote = !inSingleQuote
+				inBackslash = false
+			case ch == '"' && !inSingleQuote && !inBackslash:
+				inDoubleQuote = !inDoubleQuote
+				inBackslash = false
+			case ch == ' ' && !inSingleQuote && !inDoubleQuote && !inBackslash:
+				inBackslash = false
+				flush()
+			default:
+				inBackslash = false
+				current = append(current, ch)
 		}
+		// fmt.Println("current: ", string(current), "inSingleQuote: ", inSingleQuote, "inDoubleQuote: ", inDoubleQuote, "inBackslash: ", inBackslash)
 	}
 
 	flush()
