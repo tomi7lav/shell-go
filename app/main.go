@@ -17,7 +17,7 @@ func parseTokens(line string) []string {
 
 	flush := func() {
 		if len(current) > 0 {
-			tokens = append(tokens, string(current))
+			tokens = append(tokens, string(current))	
 			current = current[:0]
 		}
 	}
@@ -27,7 +27,7 @@ func parseTokens(line string) []string {
 			case inBackslash && ch == '\\':
 				inBackslash = false
 				current = append(current, '\\')
-			case ch == '\\' && !inSingleQuote && !inDoubleQuote:
+			case ch == '\\' && !inSingleQuote:
 				inBackslash = true
 			case ch == '\'' && !inDoubleQuote && !inBackslash:
 				inSingleQuote = !inSingleQuote
@@ -35,6 +35,12 @@ func parseTokens(line string) []string {
 			case ch == '"' && !inSingleQuote && !inBackslash:
 				inDoubleQuote = !inDoubleQuote
 				inBackslash = false
+			case ch == '"' && inDoubleQuote && inBackslash:
+				inBackslash = false
+				current = append(current, '"')
+			case ch == '\\' && inDoubleQuote && inBackslash:
+				inBackslash = false
+				current = append(current, '\\')
 			case ch == ' ' && !inSingleQuote && !inDoubleQuote && !inBackslash:
 				inBackslash = false
 				flush()
@@ -42,7 +48,6 @@ func parseTokens(line string) []string {
 				inBackslash = false
 				current = append(current, ch)
 		}
-		// fmt.Println("current: ", string(current), "inSingleQuote: ", inSingleQuote, "inDoubleQuote: ", inDoubleQuote, "inBackslash: ", inBackslash)
 	}
 
 	flush()
