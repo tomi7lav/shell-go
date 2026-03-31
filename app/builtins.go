@@ -1,0 +1,72 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+func (s *Shell) handleEcho(args []string) error {
+	fmt.Fprintln(s.out, strings.Join(args, " "))
+	return nil
+}
+
+func (s *Shell) handleType(args []string) error {
+	if len(args) == 0 {
+		fmt.Fprintln(s.out, "type: missing operand")
+		return nil
+	}
+
+	target := args[0]
+	if _, ok := s.builtins[target]; ok {
+		fmt.Fprintf(s.out, "%s is a shell builtin\n", target)
+		return nil
+	}
+
+	fullPath, err := exec.LookPath(target)
+	if err != nil {
+		fmt.Fprintf(s.out, "%s: not found\n", target)
+		return nil
+	}
+
+	fmt.Fprintf(s.out, "%s is %s\n", target, fullPath)
+	return nil
+}
+
+func (s *Shell) handleExit(args []string) error {
+	return errExitShell
+}
+
+func (s *Shell) handlePwd(args []string) error {
+	dir, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(s.out, "pwd: error getting current directory")
+		return nil
+	}
+
+	fmt.Fprintln(s.out, dir)
+	return nil
+}
+
+func (s *Shell) handleCd(args []string) error {
+	if len(args) == 0 {
+		fmt.Fprintln(s.out, "cd: missing operand")
+		return nil
+	}
+
+	dir := args[0]
+	if dir == "~" {
+		dir = os.Getenv("HOME")
+	}
+
+	if _, err := os.Stat(dir); err != nil {
+		fmt.Fprintf(s.out, "cd: %s: No such file or directory\n", dir)
+		return nil
+	}
+
+	if err := os.Chdir(dir); err != nil {
+		fmt.Fprintln(s.out, "cd: error changing directory")
+	}
+	return nil
+}
