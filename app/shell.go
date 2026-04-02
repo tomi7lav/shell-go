@@ -131,6 +131,11 @@ func (s *Shell) Run() error {
 				fmt.Fprintf(s.out, "%s: command not found\n", command)
 				continue
 			}
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) {
+				// External process already wrote stderr; don't print Go's "exit status N".
+				continue
+			}
 			fmt.Fprintln(s.err, err)
 		}
 
