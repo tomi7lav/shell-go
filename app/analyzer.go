@@ -7,6 +7,8 @@ type parsedCommand struct {
 	args        []string
 	redirectOut string
 	redirectErr string
+	appendOut   bool
+	appendErr   bool
 }
 
 func analyzeCommandTokens(tokens []string) (parsedCommand, error) {
@@ -22,13 +24,13 @@ func analyzeCommandTokens(tokens []string) (parsedCommand, error) {
 
 	for i := 0; i < len(rawArgs); i++ {
 		tok := rawArgs[i]
-		if tok != ">" {
+		if tok != ">" && tok != ">>" {
 			command.args = append(command.args, tok)
 			continue
 		}
 
 		if i+1 >= len(rawArgs) {
-			return parsedCommand{}, fmt.Errorf("missing redirect file after >")
+			return parsedCommand{}, fmt.Errorf("missing redirect file after %s", tok)
 		}
 
 		target := rawArgs[i+1]
@@ -50,11 +52,13 @@ func analyzeCommandTokens(tokens []string) (parsedCommand, error) {
 				return parsedCommand{}, fmt.Errorf("multiple stdout redirects not supported")
 			}
 			command.redirectOut = target
+			command.appendOut = tok == ">>"
 		case "2":
 			if command.redirectErr != "" {
 				return parsedCommand{}, fmt.Errorf("multiple stderr redirects not supported")
 			}
 			command.redirectErr = target
+			command.appendErr = tok == ">>"
 		}
 		i++
 	}

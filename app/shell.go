@@ -61,12 +61,12 @@ func (s *Shell) Run() error {
 
 		restoreOut := s.out
 		restoreErr := s.err
-		
+
 		var redirectOutFile *os.File
 		var redirectErrFile *os.File
 
 		if command.redirectOut != "" {
-			redirectOutFile, err = os.Create(command.redirectOut)
+			redirectOutFile, err = openRedirectFile(command.redirectOut, command.appendOut)
 			if err != nil {
 				fmt.Fprintln(s.err, err)
 				continue
@@ -75,7 +75,7 @@ func (s *Shell) Run() error {
 		}
 
 		if command.redirectErr != "" {
-			redirectErrFile, err = os.Create(command.redirectErr)
+			redirectErrFile, err = openRedirectFile(command.redirectErr, command.appendErr)
 			if err != nil {
 				if redirectOutFile != nil {
 					_ = redirectOutFile.Close()
@@ -135,7 +135,7 @@ func (s *Shell) Run() error {
 			_ = redirectOutFile.Close()
 			s.out = restoreOut
 		}
-		
+
 		if redirectErrFile != nil {
 			_ = redirectErrFile.Close()
 			s.err = restoreErr
@@ -151,4 +151,14 @@ func (s *Shell) runExternal(command string, args []string) error {
 	cmd.Stdout = s.out
 	cmd.Stderr = s.err
 	return cmd.Run()
+}
+
+func openRedirectFile(path string, appendMode bool) (*os.File, error) {
+	flags := os.O_CREATE | os.O_WRONLY
+	if appendMode {
+		flags |= os.O_APPEND
+	} else {
+		flags |= os.O_TRUNC
+	}
+	return os.OpenFile(path, flags, 0644)
 }

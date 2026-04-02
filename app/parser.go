@@ -6,6 +6,7 @@ func parseTokens(line string) []string {
 	inSingleQuote := false
 	inDoubleQuote := false
 	escaped := false
+	runes := []rune(line)
 
 	flush := func() {
 		if len(current) > 0 {
@@ -14,7 +15,8 @@ func parseTokens(line string) []string {
 		}
 	}
 
-	for _, ch := range line {
+	for i := 0; i < len(runes); i++ {
+		ch := runes[i]
 		if escaped {
 			current = append(current, ch)
 			escaped = false
@@ -30,7 +32,12 @@ func parseTokens(line string) []string {
 			inDoubleQuote = !inDoubleQuote
 		case ch == '>' && !inSingleQuote && !inDoubleQuote:
 			flush()
-			tokens = append(tokens, ">")
+			if i+1 < len(runes) && runes[i+1] == '>' {
+				tokens = append(tokens, ">>")
+				i++
+			} else {
+				tokens = append(tokens, ">")
+			}
 		case ch == ' ' && !inSingleQuote && !inDoubleQuote:
 			flush()
 		default:
