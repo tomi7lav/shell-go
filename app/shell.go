@@ -39,6 +39,43 @@ func NewShell(in io.Reader, out io.Writer, err io.Writer) *Shell {
 	return s
 }
 
+func (s *Shell) lexicallyAnalyze(tokens []string) (string, []string, string, error) {
+	if len(tokens) == 0 {
+		return "", nil, "", nil
+	}
+
+	command := tokens[0]
+	rawArgs := tokens[1:]
+	cleanArgs := make([]string, 0, len(rawArgs))
+	redirectOut := ""
+
+	for i := 0; i < len(rawArgs); i++ {
+		tok := rawArgs[i]
+		if tok != ">" {
+			cleanArgs = append(cleanArgs, tok)
+			continue
+		}
+
+		// Handle stdout designator from forms like "1>file":
+		// tokenizer emits this as ["1", ">", "file"].
+		if len(cleanArgs) > 0 && cleanArgs[len(cleanArgs)-1] == "1" {
+			cleanArgs = cleanArgs[:len(cleanArgs)-1]
+		}
+
+		if i+1 >= len(rawArgs) {
+			return "", nil, "", fmt.Errorf("missing redirect file after >")
+		}
+		if redirectOut != "" {
+			return "", nil, "", fmt.Errorf("multiple output redirects not supported")
+		}
+
+		redirectOut = rawArgs[i+1]
+		i++
+	}
+
+	return command, cleanArgs, redirectOut, nil
+}
+
 func (s *Shell) Run() error {
 	scanner := bufio.NewScanner(s.in)
 
@@ -53,8 +90,7 @@ func (s *Shell) Run() error {
 			continue
 		}
 
-		command := tokens[0]
-		args, redirectPath, err := splitRedirection(tokens[1:])
+		command, args, redirectOut, err := s.lexicallyAnalyze(tokens)
 		if err != nil {
 			fmt.Fprintln(s.err, err)
 			continue
@@ -62,8 +98,8 @@ func (s *Shell) Run() error {
 
 		restoreOut := s.out
 		var redirectFile *os.File
-		if redirectPath != "" {
-			redirectFile, err = os.Create(redirectPath)
+		if redirectOut != "" {
+			redirectFile, err = os.Create(redirectOut)
 			if err != nil {
 				fmt.Fprintln(s.err, err)
 				continue
@@ -105,26 +141,6 @@ func (s *Shell) Run() error {
 	}
 
 	return scanner.Err()
-}
-
-func splitRedirection(args []string) ([]string, string, error) {
-	cleanArgs := make([]string, 0, len(args))
-	redirectPath := ""
-
-	for i := 0; i < len(args); i++ {
-		if args[i] != ">" {
-			cleanArgs = append(cleanArgs, args[i])
-			continue
-		}
-
-		if i+1 >= len(args) {
-			return nil, "", errors.New("missing redirect file after >")
-		}
-		redirectPath = args[i+1]
-		i++
-	}
-
-	return cleanArgs, redirectPath, nil
 }
 
 func (s *Shell) runExternal(command string, args []string) error {
