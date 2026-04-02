@@ -39,43 +39,6 @@ func NewShell(in io.Reader, out io.Writer, err io.Writer) *Shell {
 	return s
 }
 
-func (s *Shell) lexicallyAnalyze(tokens []string) (string, []string, string, error) {
-	if len(tokens) == 0 {
-		return "", nil, "", nil
-	}
-
-	command := tokens[0]
-	rawArgs := tokens[1:]
-	cleanArgs := make([]string, 0, len(rawArgs))
-	redirectOut := ""
-
-	for i := 0; i < len(rawArgs); i++ {
-		tok := rawArgs[i]
-		if tok != ">" {
-			cleanArgs = append(cleanArgs, tok)
-			continue
-		}
-
-		// Handle stdout designator from forms like "1>file":
-		// tokenizer emits this as ["1", ">", "file"].
-		if len(cleanArgs) > 0 && cleanArgs[len(cleanArgs)-1] == "1" {
-			cleanArgs = cleanArgs[:len(cleanArgs)-1]
-		}
-
-		if i+1 >= len(rawArgs) {
-			return "", nil, "", fmt.Errorf("missing redirect file after >")
-		}
-		if redirectOut != "" {
-			return "", nil, "", fmt.Errorf("multiple output redirects not supported")
-		}
-
-		redirectOut = rawArgs[i+1]
-		i++
-	}
-
-	return command, cleanArgs, redirectOut, nil
-}
-
 func (s *Shell) Run() error {
 	scanner := bufio.NewScanner(s.in)
 
@@ -90,28 +53,49 @@ func (s *Shell) Run() error {
 			continue
 		}
 
-		command, args, redirectOut, err := s.lexicallyAnalyze(tokens)
+		command, err := analyzeCommandTokens(tokens)
 		if err != nil {
 			fmt.Fprintln(s.err, err)
 			continue
 		}
 
 		restoreOut := s.out
-		var redirectFile *os.File
-		if redirectOut != "" {
-			redirectFile, err = os.Create(redirectOut)
+		restoreErr := s.err
+		
+		var redirectOutFile *os.File
+		var redirectErrFile *os.File
+
+		if command.redirectOut != "" {
+			redirectOutFile, err = os.Create(command.redirectOut)
 			if err != nil {
 				fmt.Fprintln(s.err, err)
 				continue
 			}
-			s.out = redirectFile
+			s.out = redirectOutFile
 		}
 
-		if handler, ok := s.builtins[command]; ok {
-			err := handler(args)
-			if redirectFile != nil {
-				_ = redirectFile.Close()
+		if command.redirectErr != "" {
+			redirectErrFile, err = os.Create(command.redirectErr)
+			if err != nil {
+				if redirectOutFile != nil {
+					_ = redirectOutFile.Close()
+					s.out = restoreOut
+				}
+				fmt.Fprintln(s.err, err)
+				continue
+			}
+			s.err = redirectErrFile
+		}
+
+		if handler, ok := s.builtins[command.name]; ok {
+			err := handler(command.args)
+			if redirectOutFile != nil {
+				_ = redirectOutFile.Close()
 				s.out = restoreOut
+			}
+			if redirectErrFile != nil {
+				_ = redirectErrFile.Close()
+				s.err = restoreErr
 			}
 			if errors.Is(err, errExitShell) {
 				return nil
@@ -122,16 +106,24 @@ func (s *Shell) Run() error {
 			continue
 		}
 
-		if err := s.runExternal(command, args); err != nil {
-			if redirectFile != nil {
-				_ = redirectFile.Close()
+		if err := s.runExternal(command.name, command.args); err != nil {
+			if redirectOutFile != nil {
+				_ = redirectOutFile.Close()
 				s.out = restoreOut
 			}
+
+			if redirectErrFile != nil {
+				_ = redirectErrFile.Close()
+				s.err = restoreErr
+			}
+
 			if errors.Is(err, exec.ErrNotFound) {
-				fmt.Fprintf(s.out, "%s: command not found\n", command)
+				fmt.Fprintf(s.err, "%s: command not found\n", command.name)
 				continue
 			}
+
 			var exitErr *exec.ExitError
+
 			if errors.As(err, &exitErr) {
 				// External process already wrote stderr; don't print Go's "exit status N".
 				continue
@@ -139,9 +131,14 @@ func (s *Shell) Run() error {
 			fmt.Fprintln(s.err, err)
 		}
 
-		if redirectFile != nil {
-			_ = redirectFile.Close()
+		if redirectOutFile != nil {
+			_ = redirectOutFile.Close()
 			s.out = restoreOut
+		}
+		
+		if redirectErrFile != nil {
+			_ = redirectErrFile.Close()
+			s.err = restoreErr
 		}
 	}
 
