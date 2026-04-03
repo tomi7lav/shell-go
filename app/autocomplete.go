@@ -24,15 +24,20 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool, []string) {
 	// 3) all other argument positions: file candidates from current directory
 	tokenStart := strings.LastIndexAny(before, " \t") + 1
 	prefix := before[tokenStart:]
-	if prefix == "" {
+	leftFields := strings.Fields(before[:tokenStart])
+	var candidates []string
+	isCommandContext := len(leftFields) == 0
+	isTypeArgContext := len(leftFields) == 1 && leftFields[0] == "type"
+
+	// For command/type completion, empty prefix should not complete.
+	// For argument/file completion (e.g. "du <TAB>"), empty prefix is valid.
+	if prefix == "" && (isCommandContext || isTypeArgContext) {
 		return fallback, false, nil
 	}
 
-	leftFields := strings.Fields(before[:tokenStart])
-	var candidates []string
-	if len(leftFields) == 0 {
+	if isCommandContext {
 		candidates = s.matchCommandCandidates(prefix)
-	} else if len(leftFields) == 1 && leftFields[0] == "type" {
+	} else if isTypeArgContext {
 		candidates = s.matchCommandCandidates(prefix)
 	} else {
 		candidates = s.matchFileCandidates(prefix)
