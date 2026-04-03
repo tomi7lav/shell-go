@@ -20,6 +20,7 @@ func analyzeCommandTokens(tokens []string) (parsedCommand, error) {
 		name: tokens[0],
 		args: make([]string, 0, len(tokens)-1),
 	}
+
 	rawArgs := tokens[1:]
 
 	for i := 0; i < len(rawArgs); i++ {
@@ -38,6 +39,7 @@ func analyzeCommandTokens(tokens []string) (parsedCommand, error) {
 		// Handle fd designators from forms like "1>file" and "2>file":
 		// tokenizer emits these as ["1", ">", "file"] or ["2", ">", "file"].
 		fd := "1"
+		
 		if len(command.args) > 0 {
 			lastArg := command.args[len(command.args)-1]
 			if lastArg == "1" || lastArg == "2" {

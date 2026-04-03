@@ -38,7 +38,7 @@ func parseTokens(line string) []string {
 			} else {
 				tokens = append(tokens, ">")
 			}
-		case ch == ' ' && !inSingleQuote && !inDoubleQuote:
+		case (ch == ' ' || ch == '\t') && !inSingleQuote && !inDoubleQuote:
 			flush()
 		default:
 			current = append(current, ch)
