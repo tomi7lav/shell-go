@@ -288,7 +288,13 @@ func (s *Shell) autocompleteBuiltins(line string) string {
 		return fallback
 	}
 
-	return before[:tokenStart] + match + strings.ReplaceAll(after, "\t", "")
+	cleanAfter := strings.ReplaceAll(after, "\t", "")
+	separator := " "
+	if strings.HasPrefix(cleanAfter, " ") {
+		separator = ""
+	}
+
+	return before[:tokenStart] + match + separator + cleanAfter
 }
 
 func openRedirectFile(path string, appendMode bool) (*os.File, error) {
