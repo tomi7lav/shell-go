@@ -50,6 +50,7 @@ func (s *Shell) runInteractive(inFile *os.File) error {
 
 func (s *Shell) readInteractiveLine(reader *bufio.Reader) (string, bool, error) {
 	lineRunes := make([]rune, 0, 64)
+	lastTabInput := ""
 	for {
 		r, _, err := reader.ReadRune()
 		if err == io.EOF {
@@ -69,23 +70,35 @@ func (s *Shell) readInteractiveLine(reader *bufio.Reader) (string, bool, error) 
 			fmt.Fprint(s.out, "\r\n")
 			return string(lineRunes), false, nil
 		case '\t':
-			completed, ok := s.autocompleteBuiltins(string(lineRunes) + "\t")
+			currentInput := string(lineRunes)
+			completed, ok, candidates := s.autocompleteBuiltins(currentInput + "\t")
 			completed = strings.ReplaceAll(completed, "\t", "")
 			if !ok {
+				if len(candidates) > 1 && lastTabInput == currentInput {
+					fmt.Fprint(s.out, "\r\n")
+					fmt.Fprintf(s.out, "%s\r\n", strings.Join(candidates, "  "))
+					fmt.Fprintf(s.out, "$ %s", currentInput)
+					lastTabInput = ""
+					continue
+				}
 				fmt.Fprint(s.out, "\a")
+				lastTabInput = currentInput
 				continue
 			}
 			lineRunes = []rune(completed)
 			fmt.Fprintf(s.out, "\r\033[K$ %s", completed)
+			lastTabInput = ""
 		case 127, '\b':
 			if len(lineRunes) == 0 {
 				continue
 			}
 			lineRunes = lineRunes[:len(lineRunes)-1]
 			fmt.Fprint(s.out, "\b \b")
+			lastTabInput = ""
 		default:
 			lineRunes = append(lineRunes, r)
 			fmt.Fprint(s.out, string(r))
+			lastTabInput = ""
 		}
 	}
 }

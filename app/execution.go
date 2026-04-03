@@ -8,7 +8,7 @@ import (
 )
 
 func (s *Shell) executeLine(rawLine string) bool {
-	line, _ := s.autocompleteBuiltins(rawLine)
+	line, _, _ := s.autocompleteBuiltins(rawLine)
 	tokens := parseTokens(line)
 	if len(tokens) == 0 {
 		return false

@@ -2,13 +2,14 @@ package main
 
 import (
 	"os"
+	"sort"
 	"strings"
 )
 
-func (s *Shell) autocompleteBuiltins(line string) (string, bool) {
+func (s *Shell) autocompleteBuiltins(line string) (string, bool, []string) {
 	tabIdx := strings.IndexRune(line, '\t')
 	if tabIdx == -1 {
-		return line, false
+		return line, false, nil
 	}
 
 	// Remove tabs if completion is not applicable.
@@ -23,7 +24,7 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool) {
 	tokenStart := strings.LastIndexAny(before, " \t") + 1
 	prefix := before[tokenStart:]
 	if prefix == "" {
-		return fallback, false
+		return fallback, false, nil
 	}
 
 	leftFields := strings.Fields(before[:tokenStart])
@@ -34,20 +35,18 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool) {
 		shouldComplete = true
 	}
 	if !shouldComplete {
-		return fallback, false
+		return fallback, false, nil
 	}
 
-	match := ""
-	for _, name := range s.matchCommandCandidates(prefix) {
-		if match != "" {
-			// Ambiguous: keep input (without tab expansion).
-			return fallback, false
-		}
-		match = name
+	candidates := s.matchCommandCandidates(prefix)
+	if len(candidates) == 0 {
+		return fallback, false, nil
 	}
-	if match == "" {
-		return fallback, false
+	if len(candidates) > 1 {
+		// Ambiguous: keep input (without tab expansion).
+		return fallback, false, candidates
 	}
+	match := candidates[0]
 
 	cleanAfter := strings.ReplaceAll(after, "\t", "")
 	separator := " "
@@ -55,7 +54,7 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool) {
 		separator = ""
 	}
 
-	return before[:tokenStart] + match + separator + cleanAfter, true
+	return before[:tokenStart] + match + separator + cleanAfter, true, nil
 }
 
 func (s *Shell) matchCommandCandidates(prefix string) []string {
@@ -98,5 +97,6 @@ func (s *Shell) matchCommandCandidates(prefix string) []string {
 	for name := range matches {
 		result = append(result, name)
 	}
+	sort.Strings(result)
 	return result
 }
