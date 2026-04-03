@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"os"
+	"strings"
+)
 
 func (s *Shell) autocompleteBuiltins(line string) (string, bool) {
 	tabIdx := strings.IndexRune(line, '\t')
@@ -35,14 +38,12 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool) {
 	}
 
 	match := ""
-	for name := range s.builtins {
-		if strings.HasPrefix(name, prefix) {
-			if match != "" {
-				// Ambiguous: keep input (without tab expansion).
-				return fallback, false
-			}
-			match = name
+	for _, name := range s.matchCommandCandidates(prefix) {
+		if match != "" {
+			// Ambiguous: keep input (without tab expansion).
+			return fallback, false
 		}
+		match = name
 	}
 	if match == "" {
 		return fallback, false
@@ -55,4 +56,47 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool) {
 	}
 
 	return before[:tokenStart] + match + separator + cleanAfter, true
+}
+
+func (s *Shell) matchCommandCandidates(prefix string) []string {
+	matches := map[string]struct{}{}
+
+	for name := range s.builtins {
+		if strings.HasPrefix(name, prefix) {
+			matches[name] = struct{}{}
+		}
+	}
+
+	pathValue := os.Getenv("PATH")
+	for _, dir := range strings.Split(pathValue, string(os.PathListSeparator)) {
+		if dir == "" {
+			continue
+		}
+
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+
+		for _, entry := range entries {
+			name := entry.Name()
+			if !strings.HasPrefix(name, prefix) {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil || info.IsDir() {
+				continue
+			}
+			if info.Mode()&0111 == 0 {
+				continue
+			}
+			matches[name] = struct{}{}
+		}
+	}
+
+	result := make([]string, 0, len(matches))
+	for name := range matches {
+		result = append(result, name)
+	}
+	return result
 }
