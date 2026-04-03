@@ -60,7 +60,7 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool, []string) {
 
 	cleanAfter := strings.ReplaceAll(after, "\t", "")
 	separator := " "
-	if strings.HasPrefix(cleanAfter, " ") {
+	if strings.HasPrefix(cleanAfter, " ") || strings.HasSuffix(match, "/") {
 		separator = ""
 	}
 
