@@ -18,9 +18,10 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool, []string) {
 	before := line[:tabIdx]
 	after := line[tabIdx+1:]
 
-	// Complete the current token. Supported contexts:
-	// 1) first token (command position), e.g. "ec<TAB>"
-	// 2) argument to `type`, e.g. "type ec<TAB>"
+	// Complete the current token in one of these contexts:
+	// 1) command position: "ec<TAB>" -> command candidates
+	// 2) `type` argument: "type ec<TAB>" -> command candidates
+	// 3) all other argument positions: file candidates from current directory
 	tokenStart := strings.LastIndexAny(before, " \t") + 1
 	prefix := before[tokenStart:]
 	if prefix == "" {
@@ -28,17 +29,15 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool, []string) {
 	}
 
 	leftFields := strings.Fields(before[:tokenStart])
-	shouldComplete := false
+	var candidates []string
 	if len(leftFields) == 0 {
-		shouldComplete = true
+		candidates = s.matchCommandCandidates(prefix)
 	} else if len(leftFields) == 1 && leftFields[0] == "type" {
-		shouldComplete = true
-	}
-	if !shouldComplete {
-		return fallback, false, nil
+		candidates = s.matchCommandCandidates(prefix)
+	} else {
+		candidates = s.matchFileCandidates(prefix)
 	}
 
-	candidates := s.matchCommandCandidates(prefix)
 	if len(candidates) == 0 {
 		return fallback, false, nil
 	}
@@ -121,4 +120,41 @@ func (s *Shell) matchCommandCandidates(prefix string) []string {
 	}
 	sort.Strings(result)
 	return result
+}
+
+func (s *Shell) matchFileCandidates(prefix string) []string {
+	searchDir := "."
+	namePrefix := prefix
+	pathPrefix := ""
+
+	if slash := strings.LastIndex(prefix, "/"); slash >= 0 {
+		searchDir = prefix[:slash]
+		if searchDir == "" {
+			searchDir = "."
+		}
+		namePrefix = prefix[slash+1:]
+		pathPrefix = prefix[:slash+1]
+	}
+
+	entries, err := os.ReadDir(searchDir)
+	if err != nil {
+		return nil
+	}
+
+	matches := make([]string, 0)
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, namePrefix) {
+			continue
+		}
+
+		candidate := pathPrefix + name
+		if entry.IsDir() {
+			candidate += "/"
+		}
+		matches = append(matches, candidate)
+	}
+
+	sort.Strings(matches)
+	return matches
 }
