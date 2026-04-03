@@ -43,6 +43,12 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool, []string) {
 		return fallback, false, nil
 	}
 	if len(candidates) > 1 {
+		lcp := longestCommonPrefix(candidates)
+		if len(lcp) > len(prefix) {
+			// Partial completion using shared prefix across matches.
+			cleanAfter := strings.ReplaceAll(after, "\t", "")
+			return before[:tokenStart] + lcp + cleanAfter, true, nil
+		}
 		// Ambiguous: keep input (without tab expansion).
 		return fallback, false, candidates
 	}
@@ -55,6 +61,22 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool, []string) {
 	}
 
 	return before[:tokenStart] + match + separator + cleanAfter, true, nil
+}
+
+func longestCommonPrefix(items []string) string {
+	if len(items) == 0 {
+		return ""
+	}
+	prefix := items[0]
+	for _, item := range items[1:] {
+		for !strings.HasPrefix(item, prefix) && prefix != "" {
+			prefix = prefix[:len(prefix)-1]
+		}
+		if prefix == "" {
+			return ""
+		}
+	}
+	return prefix
 }
 
 func (s *Shell) matchCommandCandidates(prefix string) []string {
