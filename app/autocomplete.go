@@ -32,8 +32,6 @@ func (s *Shell) autocompleteBuiltins(line string) (string, bool, []string) {
 	var candidates []string
 	if len(leftFields) == 0 {
 		candidates = s.matchCommandCandidates(prefix)
-	} else if len(leftFields) == 1 && leftFields[0] == "cd" {
-		candidates = s.matchDirectoryCandidates(prefix)
 	} else if len(leftFields) == 1 && leftFields[0] == "type" {
 		candidates = s.matchCommandCandidates(prefix)
 	} else {
@@ -155,41 +153,6 @@ func (s *Shell) matchFileCandidates(prefix string) []string {
 			candidate += "/"
 		}
 		matches = append(matches, candidate)
-	}
-
-	sort.Strings(matches)
-	return matches
-}
-
-func (s *Shell) matchDirectoryCandidates(prefix string) []string {
-	searchDir := "."
-	namePrefix := prefix
-	pathPrefix := ""
-
-	if slash := strings.LastIndex(prefix, "/"); slash >= 0 {
-		searchDir = prefix[:slash]
-		if searchDir == "" {
-			searchDir = "."
-		}
-		namePrefix = prefix[slash+1:]
-		pathPrefix = prefix[:slash+1]
-	}
-
-	entries, err := os.ReadDir(searchDir)
-	if err != nil {
-		return nil
-	}
-
-	matches := make([]string, 0)
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if !strings.HasPrefix(name, namePrefix) {
-			continue
-		}
-		matches = append(matches, pathPrefix+name+"/")
 	}
 
 	sort.Strings(matches)
