@@ -22,8 +22,31 @@ func (s *Shell) addBackgroundJob(cmd *exec.Cmd, command string) int {
 	s.jobsMu.Lock()
 	defer s.jobsMu.Unlock()
 
-	s.nextJobID++
-	id := s.nextJobID
+	id := 1
+	for {
+		inUseByRunningJob := false
+		for i := range s.jobs {
+			if s.jobs[i].id == id && !s.jobs[i].done {
+				inUseByRunningJob = true
+				break
+			}
+		}
+		if !inUseByRunningJob {
+			break
+		}
+		id++
+	}
+
+	// Reclaim this id by removing finished jobs that still carry it.
+	filtered := s.jobs[:0]
+	for _, j := range s.jobs {
+		if j.id == id && j.done {
+			continue
+		}
+		filtered = append(filtered, j)
+	}
+	s.jobs = filtered
+
 	pid := 0
 	if cmd.Process != nil {
 		pid = cmd.Process.Pid
