@@ -51,6 +51,7 @@ func (s *Shell) Run() error {
 
 	scanner := bufio.NewScanner(s.in)
 	for {
+		s.reapJobs()
 		fmt.Fprint(s.out, "$ ")
 		if !scanner.Scan() {
 			break

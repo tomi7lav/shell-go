@@ -19,6 +19,12 @@ func (s *Shell) executeLine(rawLine string) bool {
 		fmt.Fprintln(s.err, err)
 		return false
 	}
+	notifyDone := command.name != "jobs"
+	defer func() {
+		if notifyDone {
+			s.printDoneJobNotifications()
+		}
+	}()
 
 	restoreOut := s.out
 	restoreErr := s.err
@@ -71,6 +77,7 @@ func (s *Shell) executeLine(rawLine string) bool {
 			s.err = restoreErr
 		}
 		if errors.Is(err, errExitShell) {
+			notifyDone = false
 			return true
 		}
 		if err != nil {
@@ -120,6 +127,13 @@ func (s *Shell) executeLine(rawLine string) bool {
 	}
 
 	return false
+}
+
+func (s *Shell) printDoneJobNotifications() {
+	notifications := s.doneJobsForNotification()
+	for _, n := range notifications {
+		fmt.Fprintf(s.out, "[%d]%c  %-24s %s\n", n.job.id, n.marker, "Done", n.job.command)
+	}
 }
 
 func (s *Shell) runExternal(command string, args []string) error {

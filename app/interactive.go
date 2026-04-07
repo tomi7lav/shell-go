@@ -25,6 +25,7 @@ func (s *Shell) runInteractive(inFile *os.File) error {
 
 	reader := bufio.NewReader(s.in)
 	for {
+		s.reapJobs()
 		fmt.Fprint(s.out, "$ ")
 		line, shouldExit, err := s.readInteractiveLine(reader)
 		if err != nil {

@@ -74,12 +74,7 @@ func (s *Shell) handleCd(args []string) error {
 func (s *Shell) handleJobs(args []string) error {
 	jobs := s.jobsForDisplay()
 	for i, j := range jobs {
-		marker := ' '
-		if i == len(jobs)-1 {
-			marker = '+'
-		} else if i == len(jobs)-2 {
-			marker = '-'
-		}
+		marker := jobMarker(i, len(jobs))
 		status := "Running"
 		suffix := " &"
 		if j.done {

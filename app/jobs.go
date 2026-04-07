@@ -13,6 +13,11 @@ type job struct {
 	reported bool
 }
 
+type jobNotification struct {
+	job    job
+	marker rune
+}
+
 func (s *Shell) addBackgroundJob(cmd *exec.Cmd, command string) int {
 	s.jobsMu.Lock()
 	defer s.jobsMu.Unlock()
@@ -48,19 +53,56 @@ func (s *Shell) jobsForDisplay() []job {
 	defer s.jobsMu.Unlock()
 
 	display := make([]job, 0, len(s.jobs))
+	for i := range s.jobs {
+		j := s.jobs[i]
+		display = append(display, j)
+		if s.jobs[i].done {
+			s.jobs[i].reported = true
+		}
+	}
+	return display
+}
+
+func (s *Shell) reapJobs() {
+	s.jobsMu.Lock()
+	defer s.jobsMu.Unlock()
+
 	filtered := s.jobs[:0]
 	for _, j := range s.jobs {
 		if j.done && j.reported {
 			continue
 		}
-		display = append(display, j)
-		if j.done {
-			j.reported = true
-		}
 		filtered = append(filtered, j)
 	}
 	s.jobs = filtered
-	return display
+}
+
+func (s *Shell) doneJobsForNotification() []jobNotification {
+	s.jobsMu.Lock()
+	defer s.jobsMu.Unlock()
+
+	notifications := make([]jobNotification, 0)
+	for i := range s.jobs {
+		if !s.jobs[i].done || s.jobs[i].reported {
+			continue
+		}
+		notifications = append(notifications, jobNotification{
+			job:    s.jobs[i],
+			marker: jobMarker(i, len(s.jobs)),
+		})
+		s.jobs[i].reported = true
+	}
+	return notifications
+}
+
+func jobMarker(i, total int) rune {
+	marker := ' '
+	if i == total-1 {
+		marker = '+'
+	} else if i == total-2 {
+		marker = '-'
+	}
+	return marker
 }
 
 func makeJobCommand(command string, args []string) string {
