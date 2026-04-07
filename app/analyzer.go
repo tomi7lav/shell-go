@@ -9,6 +9,7 @@ type parsedCommand struct {
 	redirectErr string
 	appendOut   bool
 	appendErr   bool
+	background  bool
 }
 
 func analyzeCommandTokens(tokens []string) (parsedCommand, error) {
@@ -22,9 +23,16 @@ func analyzeCommandTokens(tokens []string) (parsedCommand, error) {
 	}
 
 	rawArgs := tokens[1:]
+	if len(rawArgs) > 0 && rawArgs[len(rawArgs)-1] == "&" {
+		command.background = true
+		rawArgs = rawArgs[:len(rawArgs)-1]
+	}
 
 	for i := 0; i < len(rawArgs); i++ {
 		tok := rawArgs[i]
+		if tok == "&" {
+			return parsedCommand{}, fmt.Errorf("misplaced &: only trailing background marker is supported")
+		}
 		if tok != ">" && tok != ">>" {
 			command.args = append(command.args, tok)
 			continue

@@ -70,3 +70,11 @@ func (s *Shell) handleCd(args []string) error {
 	}
 	return nil
 }
+
+func (s *Shell) handleJobs(args []string) error {
+	jobs := s.activeJobs()
+	for _, j := range jobs {
+		fmt.Fprintf(s.out, "[%d] Running %d %s\n", j.id, j.pid, j.command)
+	}
+	return nil
+}

@@ -4,9 +4,10 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"os"
-	"io"
 	"golang.org/x/term"
+	"io"
+	"os"
+	"sync"
 )
 
 var errExitShell = errors.New("exit shell")
@@ -18,7 +19,10 @@ type Shell struct {
 	out io.Writer
 	err io.Writer
 
-	builtins map[string]builtinHandler
+	builtins  map[string]builtinHandler
+	jobsMu    sync.Mutex
+	jobs      []job
+	nextJobID int
 }
 
 func NewShell(in io.Reader, out io.Writer, err io.Writer) *Shell {
@@ -34,6 +38,7 @@ func NewShell(in io.Reader, out io.Writer, err io.Writer) *Shell {
 		"exit": s.handleExit,
 		"pwd":  s.handlePwd,
 		"cd":   s.handleCd,
+		"jobs": s.handleJobs,
 	}
 
 	return s
