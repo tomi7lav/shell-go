@@ -72,7 +72,7 @@ func (s *Shell) handleCd(args []string) error {
 }
 
 func (s *Shell) handleJobs(args []string) error {
-	jobs := s.activeJobs()
+	jobs := s.jobsForDisplay()
 	for i, j := range jobs {
 		marker := ' '
 		if i == len(jobs)-1 {
@@ -80,7 +80,13 @@ func (s *Shell) handleJobs(args []string) error {
 		} else if i == len(jobs)-2 {
 			marker = '-'
 		}
-		fmt.Fprintf(s.out, "[%d]%c  %-24s %s &\n", j.id, marker, "Running", j.command)
+		status := "Running"
+		suffix := " &"
+		if j.done {
+			status = "Done"
+			suffix = ""
+		}
+		fmt.Fprintf(s.out, "[%d]%c  %-24s %s%s\n", j.id, marker, status, j.command, suffix)
 	}
 	return nil
 }

@@ -6,10 +6,11 @@ import (
 )
 
 type job struct {
-	id      int
-	pid     int
-	command string
-	done    bool
+	id       int
+	pid      int
+	command  string
+	done     bool
+	reported bool
 }
 
 func (s *Shell) addBackgroundJob(cmd *exec.Cmd, command string) int {
@@ -42,21 +43,24 @@ func (s *Shell) markBackgroundJobDone(id int) {
 	}
 }
 
-func (s *Shell) activeJobs() []job {
+func (s *Shell) jobsForDisplay() []job {
 	s.jobsMu.Lock()
 	defer s.jobsMu.Unlock()
 
-	active := make([]job, 0, len(s.jobs))
+	display := make([]job, 0, len(s.jobs))
 	filtered := s.jobs[:0]
 	for _, j := range s.jobs {
-		if j.done {
+		if j.done && j.reported {
 			continue
 		}
+		display = append(display, j)
+		if j.done {
+			j.reported = true
+		}
 		filtered = append(filtered, j)
-		active = append(active, j)
 	}
 	s.jobs = filtered
-	return active
+	return display
 }
 
 func makeJobCommand(command string, args []string) string {
