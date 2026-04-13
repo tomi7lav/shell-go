@@ -224,7 +224,7 @@ func (s *Shell) runPipeline(commands []parsedCommand) error {
 			stageOut = pipeWriter
 			stageOutCloser = pipeWriter
 			if _, isBuiltin := s.builtins[command.name]; isBuiltin {
-				stage := s.startBuiltinPipelineStage(command, currentIn, stageOut, stageOutCloser)
+				stage := s.startBuiltinPipelineStage(command, currentIn, stageOut, stageOutCloser, i > 0)
 				stages = append(stages, stage)
 			} else {
 				stage, err := s.startExternalPipelineStage(command, currentIn, stageOut, stageOutCloser)
@@ -239,7 +239,7 @@ func (s *Shell) runPipeline(commands []parsedCommand) error {
 		}
 
 		if _, isBuiltin := s.builtins[command.name]; isBuiltin {
-			stage := s.startBuiltinPipelineStage(command, currentIn, stageOut, stageOutCloser)
+			stage := s.startBuiltinPipelineStage(command, currentIn, stageOut, stageOutCloser, i > 0)
 			stages = append(stages, stage)
 			continue
 		}
@@ -286,10 +286,22 @@ func (s *Shell) startExternalPipelineStage(command parsedCommand, in io.Reader, 
 	}, nil
 }
 
-func (s *Shell) startBuiltinPipelineStage(command parsedCommand, in io.Reader, out io.Writer, outCloser io.Closer) struct{ wait func() error } {
+func (s *Shell) startBuiltinPipelineStage(command parsedCommand, in io.Reader, out io.Writer, outCloser io.Closer, consumeInput bool) struct{ wait func() error } {
 	errCh := make(chan error, 1)
 	go func() {
+		var drainDone chan struct{}
+		if consumeInput {
+			drainDone = make(chan struct{})
+			go func() {
+				_, _ = io.Copy(io.Discard, in)
+				close(drainDone)
+			}()
+		}
+
 		err := s.runBuiltinInPipeline(command, in, out, s.err)
+		if drainDone != nil {
+			<-drainDone
+		}
 		if outCloser != nil {
 			_ = outCloser.Close()
 		}
