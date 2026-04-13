@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 )
@@ -202,8 +203,11 @@ func (e commandExecError) Unwrap() error {
 }
 
 func (s *Shell) runPipeline(commands []parsedCommand) error {
-	cmds := make([]*exec.Cmd, 0, len(commands))
-	var previousReader *os.File
+	type pipelineStage struct {
+		wait func() error
+	}
+	stages := make([]pipelineStage, 0, len(commands))
+	currentIn := io.Reader(s.in)
 
 	for i, command := range commands {
 		if command.background {
@@ -213,54 +217,123 @@ func (s *Shell) runPipeline(commands []parsedCommand) error {
 			return fmt.Errorf("redirects within pipelines are not supported")
 		}
 
-		cmd := exec.Command(command.name, command.args...)
-		if i == 0 {
-			cmd.Stdin = s.in
-		} else {
-			cmd.Stdin = previousReader
-		}
-		cmd.Stderr = s.err
-
-		var nextReader *os.File
-		if i == len(commands)-1 {
-			cmd.Stdout = s.out
-		} else {
-			pipeReader, pipeWriter, err := os.Pipe()
-			if err != nil {
-				return err
+		stageOut := io.Writer(s.out)
+		var stageOutCloser io.Closer
+		if i < len(commands)-1 {
+			pipeReader, pipeWriter := io.Pipe()
+			stageOut = pipeWriter
+			stageOutCloser = pipeWriter
+			if _, isBuiltin := s.builtins[command.name]; isBuiltin {
+				stage := s.startBuiltinPipelineStage(command, currentIn, stageOut, stageOutCloser)
+				stages = append(stages, stage)
+			} else {
+				stage, err := s.startExternalPipelineStage(command, currentIn, stageOut, stageOutCloser)
+				if err != nil {
+					_ = pipeReader.Close()
+					return err
+				}
+				stages = append(stages, stage)
 			}
-			cmd.Stdout = pipeWriter
-			nextReader = pipeReader
+			currentIn = pipeReader
+			continue
 		}
 
-		if err := cmd.Start(); err != nil {
-			if previousReader != nil {
-				_ = previousReader.Close()
-			}
-			for _, startedCmd := range cmds {
-				_ = startedCmd.Wait()
-			}
-			return commandExecError{command: command.name, err: err}
+		if _, isBuiltin := s.builtins[command.name]; isBuiltin {
+			stage := s.startBuiltinPipelineStage(command, currentIn, stageOut, stageOutCloser)
+			stages = append(stages, stage)
+			continue
 		}
 
-		if previousReader != nil {
-			_ = previousReader.Close()
+		stage, err := s.startExternalPipelineStage(command, currentIn, stageOut, stageOutCloser)
+		if err != nil {
+			return err
 		}
-		if pipeWriter, ok := cmd.Stdout.(*os.File); ok && i < len(commands)-1 {
-			_ = pipeWriter.Close()
-		}
-
-		previousReader = nextReader
-		cmds = append(cmds, cmd)
+		stages = append(stages, stage)
 	}
 
 	var firstErr error
-	for i, cmd := range cmds {
-		if err := cmd.Wait(); err != nil && firstErr == nil {
-			firstErr = commandExecError{command: commands[i].name, err: err}
+	for _, stage := range stages {
+		if err := stage.wait(); err != nil && firstErr == nil {
+			firstErr = err
 		}
 	}
 	return firstErr
+}
+
+func (s *Shell) startExternalPipelineStage(command parsedCommand, in io.Reader, out io.Writer, outCloser io.Closer) (struct{ wait func() error }, error) {
+	cmd := exec.Command(command.name, command.args...)
+	cmd.Stdin = in
+	cmd.Stdout = out
+	cmd.Stderr = s.err
+	if err := cmd.Start(); err != nil {
+		if outCloser != nil {
+			_ = outCloser.Close()
+		}
+		return struct{ wait func() error }{}, commandExecError{command: command.name, err: err}
+	}
+
+	return struct{ wait func() error }{
+		wait: func() error {
+			err := cmd.Wait()
+			if outCloser != nil {
+				_ = outCloser.Close()
+			}
+			if err != nil {
+				return commandExecError{command: command.name, err: err}
+			}
+			return nil
+		},
+	}, nil
+}
+
+func (s *Shell) startBuiltinPipelineStage(command parsedCommand, in io.Reader, out io.Writer, outCloser io.Closer) struct{ wait func() error } {
+	errCh := make(chan error, 1)
+	go func() {
+		err := s.runBuiltinInPipeline(command, in, out, s.err)
+		if outCloser != nil {
+			_ = outCloser.Close()
+		}
+		errCh <- err
+	}()
+
+	return struct{ wait func() error }{
+		wait: func() error {
+			return <-errCh
+		},
+	}
+}
+
+func (s *Shell) runBuiltinInPipeline(command parsedCommand, in io.Reader, out io.Writer, errOut io.Writer) error {
+	if command.name == "exit" || command.name == "cd" || command.name == "jobs" {
+		return fmt.Errorf("%s: cannot be used in pipelines", command.name)
+	}
+
+	pipelineShell := &Shell{
+		in:  in,
+		out: out,
+		err: errOut,
+	}
+	pipelineShell.builtins = map[string]builtinHandler{
+		"echo": pipelineShell.handleEcho,
+		"type": pipelineShell.handleType,
+		"exit": pipelineShell.handleExit,
+		"pwd":  pipelineShell.handlePwd,
+		"cd":   pipelineShell.handleCd,
+		"jobs": pipelineShell.handleJobs,
+	}
+
+	handler, ok := pipelineShell.builtins[command.name]
+	if !ok {
+		return commandExecError{command: command.name, err: exec.ErrNotFound}
+	}
+
+	if err := handler(command.args); err != nil {
+		if errors.Is(err, errExitShell) {
+			return fmt.Errorf("exit: cannot be used in pipelines")
+		}
+		return err
+	}
+	return nil
 }
 
 func openRedirectFile(path string, appendMode bool) (*os.File, error) {
