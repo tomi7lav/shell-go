@@ -30,6 +30,9 @@ func parseTokens(line string) []string {
 			inSingleQuote = !inSingleQuote
 		case ch == '"' && !inSingleQuote:
 			inDoubleQuote = !inDoubleQuote
+		case ch == '|' && !inSingleQuote && !inDoubleQuote:
+			flush()
+			tokens = append(tokens, "|")
 		case ch == '>' && !inSingleQuote && !inDoubleQuote:
 			flush()
 			if i+1 < len(runes) && runes[i+1] == '>' {

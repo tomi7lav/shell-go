@@ -12,6 +12,47 @@ type parsedCommand struct {
 	background  bool
 }
 
+type parsedPipeline struct {
+	commands []parsedCommand
+}
+
+func analyzePipelineTokens(tokens []string) (parsedPipeline, error) {
+	if len(tokens) == 0 {
+		return parsedPipeline{}, nil
+	}
+
+	segments := make([][]string, 0, 2)
+	start := 0
+	for i, tok := range tokens {
+		if tok != "|" {
+			continue
+		}
+		if i == start {
+			return parsedPipeline{}, fmt.Errorf("syntax error near unexpected token `|'")
+		}
+		segments = append(segments, tokens[start:i])
+		start = i + 1
+	}
+	if start >= len(tokens) {
+		return parsedPipeline{}, fmt.Errorf("syntax error near unexpected token `|'")
+	}
+	segments = append(segments, tokens[start:])
+
+	commands := make([]parsedCommand, 0, len(segments))
+	for i, segment := range segments {
+		cmd, err := analyzeCommandTokens(segment)
+		if err != nil {
+			return parsedPipeline{}, err
+		}
+		if i < len(segments)-1 && cmd.background {
+			return parsedPipeline{}, fmt.Errorf("misplaced &: only trailing background marker is supported")
+		}
+		commands = append(commands, cmd)
+	}
+
+	return parsedPipeline{commands: commands}, nil
+}
+
 func analyzeCommandTokens(tokens []string) (parsedCommand, error) {
 	if len(tokens) == 0 {
 		return parsedCommand{}, nil
