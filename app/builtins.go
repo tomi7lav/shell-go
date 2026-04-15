@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"os/exec"
@@ -88,6 +89,14 @@ func (s *Shell) handleJobs(args []string) error {
 }
 
 func (s *Shell) handleHistory(args []string) error {
+	if len(args) > 0 && args[0] == "-r" {
+		if len(args) != 2 {
+			fmt.Fprintln(s.out, "history: -r: requires a file path")
+			return nil
+		}
+		return s.readHistoryFromFile(args[1])
+	}
+
 	if len(args) > 1 {
 		fmt.Fprintln(s.out, "history: too many arguments")
 		return nil
@@ -109,5 +118,26 @@ func (s *Shell) handleHistory(args []string) error {
 		entry := s.history[i]
 		fmt.Fprintf(s.out, "%d %s\n", i+1, entry)
 	}
+	return nil
+}
+
+func (s *Shell) readHistoryFromFile(path string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintf(s.out, "history: %s\n", err)
+		return nil
+	}
+	defer func() {
+		_ = file.Close()
+	}()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		s.history = append(s.history, scanner.Text())
+	}
+	if err := scanner.Err(); err != nil {
+		fmt.Fprintf(s.out, "history: %s\n", err)
+	}
+
 	return nil
 }
