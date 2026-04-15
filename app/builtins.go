@@ -90,25 +90,28 @@ func (s *Shell) handleJobs(args []string) error {
 
 func (s *Shell) handleHistory(args []string) error {
 	if len(args) > 0 && args[0] == "-r" {
-		if len(args) != 2 {
-			fmt.Fprintln(s.out, "history: -r: requires a file path")
+		path, ok := s.resolveHistoryPath(args[1:])
+		if !ok {
+			fmt.Fprintln(s.out, "history: -r: requires a file path or HISTFILE")
 			return nil
 		}
-		return s.readHistoryFromFile(args[1])
+		return s.readHistoryFromFile(path)
 	}
 	if len(args) > 0 && args[0] == "-w" {
-		if len(args) != 2 {
-			fmt.Fprintln(s.out, "history: -w: requires a file path")
+		path, ok := s.resolveHistoryPath(args[1:])
+		if !ok {
+			fmt.Fprintln(s.out, "history: -w: requires a file path or HISTFILE")
 			return nil
 		}
-		return s.writeHistoryToFile(args[1])
+		return s.writeHistoryToFile(path)
 	}
 	if len(args) > 0 && args[0] == "-a" {
-		if len(args) != 2 {
-			fmt.Fprintln(s.out, "history: -a: requires a file path")
+		path, ok := s.resolveHistoryPath(args[1:])
+		if !ok {
+			fmt.Fprintln(s.out, "history: -a: requires a file path or HISTFILE")
 			return nil
 		}
-		return s.appendHistoryToFile(args[1])
+		return s.appendHistoryToFile(path)
 	}
 
 	if len(args) > 1 {
@@ -133,6 +136,20 @@ func (s *Shell) handleHistory(args []string) error {
 		fmt.Fprintf(s.out, "%d %s\n", i+1, entry)
 	}
 	return nil
+}
+
+func (s *Shell) resolveHistoryPath(args []string) (string, bool) {
+	if len(args) > 1 {
+		return "", false
+	}
+	if len(args) == 1 {
+		return args[0], true
+	}
+	path := os.Getenv("HISTFILE")
+	if path == "" {
+		return "", false
+	}
+	return path, true
 }
 
 func (s *Shell) readHistoryFromFile(path string) error {

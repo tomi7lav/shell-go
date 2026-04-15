@@ -48,6 +48,19 @@ func NewShell(in io.Reader, out io.Writer, err io.Writer) *Shell {
 }
 
 func (s *Shell) Run() error {
+	if historyPath := os.Getenv("HISTFILE"); historyPath != "" {
+		if _, err := os.Stat(historyPath); err == nil {
+			if err := s.readHistoryFromFile(historyPath); err != nil {
+				return err
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		defer func() {
+			_ = s.appendHistoryToFile(historyPath)
+		}()
+	}
+
 	if inFile, ok := s.in.(*os.File); ok && term.IsTerminal(int(inFile.Fd())) {
 		return s.runInteractive(inFile)
 	}
