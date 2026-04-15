@@ -19,11 +19,12 @@ type Shell struct {
 	out io.Writer
 	err io.Writer
 
-	builtins  map[string]builtinHandler
-	history   []string
-	jobsMu    sync.Mutex
-	jobs      []job
-	nextJobID int
+	builtins            map[string]builtinHandler
+	history             []string
+	historyWrittenUntil int
+	jobsMu              sync.Mutex
+	jobs                []job
+	nextJobID           int
 }
 
 func NewShell(in io.Reader, out io.Writer, err io.Writer) *Shell {
