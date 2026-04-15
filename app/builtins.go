@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 )
 
@@ -87,7 +88,25 @@ func (s *Shell) handleJobs(args []string) error {
 }
 
 func (s *Shell) handleHistory(args []string) error {
-	for i, entry := range s.history {
+	if len(args) > 1 {
+		fmt.Fprintln(s.out, "history: too many arguments")
+		return nil
+	}
+
+	start := 0
+	if len(args) == 1 {
+		limit, err := strconv.Atoi(args[0])
+		if err != nil || limit < 0 {
+			fmt.Fprintf(s.out, "history: %s: numeric argument required\n", args[0])
+			return nil
+		}
+		if limit < len(s.history) {
+			start = len(s.history) - limit
+		}
+	}
+
+	for i := start; i < len(s.history); i++ {
+		entry := s.history[i]
 		fmt.Fprintf(s.out, "%d %s\n", i+1, entry)
 	}
 	return nil
