@@ -96,6 +96,13 @@ func (s *Shell) handleHistory(args []string) error {
 		}
 		return s.readHistoryFromFile(args[1])
 	}
+	if len(args) > 0 && args[0] == "-w" {
+		if len(args) != 2 {
+			fmt.Fprintln(s.out, "history: -w: requires a file path")
+			return nil
+		}
+		return s.writeHistoryToFile(args[1])
+	}
 
 	if len(args) > 1 {
 		fmt.Fprintln(s.out, "history: too many arguments")
@@ -139,5 +146,29 @@ func (s *Shell) readHistoryFromFile(path string) error {
 		fmt.Fprintf(s.out, "history: %s\n", err)
 	}
 
+	return nil
+}
+
+func (s *Shell) writeHistoryToFile(path string) error {
+	file, err := os.Create(path)
+	if err != nil {
+		fmt.Fprintf(s.out, "history: %s\n", err)
+		return nil
+	}
+	defer func() {
+		_ = file.Close()
+	}()
+
+	writer := bufio.NewWriter(file)
+	for _, entry := range s.history {
+		if _, err := fmt.Fprintln(writer, entry); err != nil {
+			fmt.Fprintf(s.out, "history: %s\n", err)
+			return nil
+		}
+	}
+
+	if err := writer.Flush(); err != nil {
+		fmt.Fprintf(s.out, "history: %s\n", err)
+	}
 	return nil
 }
