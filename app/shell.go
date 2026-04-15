@@ -20,6 +20,7 @@ type Shell struct {
 	err io.Writer
 
 	builtins  map[string]builtinHandler
+	history   []string
 	jobsMu    sync.Mutex
 	jobs      []job
 	nextJobID int
@@ -33,12 +34,13 @@ func NewShell(in io.Reader, out io.Writer, err io.Writer) *Shell {
 	}
 
 	s.builtins = map[string]builtinHandler{
-		"echo": s.handleEcho,
-		"type": s.handleType,
-		"exit": s.handleExit,
-		"pwd":  s.handlePwd,
-		"cd":   s.handleCd,
-		"jobs": s.handleJobs,
+		"echo":    s.handleEcho,
+		"type":    s.handleType,
+		"exit":    s.handleExit,
+		"pwd":     s.handlePwd,
+		"cd":      s.handleCd,
+		"jobs":    s.handleJobs,
+		"history": s.handleHistory,
 	}
 
 	return s

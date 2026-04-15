@@ -14,6 +14,7 @@ func (s *Shell) executeLine(rawLine string) bool {
 	if len(tokens) == 0 {
 		return false
 	}
+	s.history = append(s.history, line)
 
 	pipeline, err := analyzePipelineTokens(tokens)
 	if err != nil {
@@ -326,12 +327,13 @@ func (s *Shell) runBuiltinInPipeline(command parsedCommand, in io.Reader, out io
 		err: errOut,
 	}
 	pipelineShell.builtins = map[string]builtinHandler{
-		"echo": pipelineShell.handleEcho,
-		"type": pipelineShell.handleType,
-		"exit": pipelineShell.handleExit,
-		"pwd":  pipelineShell.handlePwd,
-		"cd":   pipelineShell.handleCd,
-		"jobs": pipelineShell.handleJobs,
+		"echo":    pipelineShell.handleEcho,
+		"type":    pipelineShell.handleType,
+		"exit":    pipelineShell.handleExit,
+		"pwd":     pipelineShell.handlePwd,
+		"cd":      pipelineShell.handleCd,
+		"jobs":    pipelineShell.handleJobs,
+		"history": pipelineShell.handleHistory,
 	}
 
 	handler, ok := pipelineShell.builtins[command.name]

@@ -85,3 +85,10 @@ func (s *Shell) handleJobs(args []string) error {
 	}
 	return nil
 }
+
+func (s *Shell) handleHistory(args []string) error {
+	for i, entry := range s.history {
+		fmt.Fprintf(s.out, "%d %s\n", i+1, entry)
+	}
+	return nil
+}
