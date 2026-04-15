@@ -52,6 +52,12 @@ func (s *Shell) runInteractive(inFile *os.File) error {
 func (s *Shell) readInteractiveLine(reader *bufio.Reader) (string, bool, error) {
 	lineRunes := make([]rune, 0, 64)
 	lastTabInput := ""
+	historyIdx := len(s.history)
+	currentDraft := ""
+
+	redrawLine := func(content string) {
+		fmt.Fprintf(s.out, "\r\033[K$ %s", content)
+	}
 	for {
 		r, _, err := reader.ReadRune()
 		if err == io.EOF {
@@ -67,6 +73,49 @@ func (s *Shell) readInteractiveLine(reader *bufio.Reader) (string, bool, error) 
 		}
 
 		switch r {
+		case 27:
+			next, _, err := reader.ReadRune()
+			if err != nil {
+				return "", false, err
+			}
+			if next != '[' {
+				lastTabInput = ""
+				continue
+			}
+			arrow, _, err := reader.ReadRune()
+			if err != nil {
+				return "", false, err
+			}
+			switch arrow {
+			case 'A': // Up
+				if len(s.history) == 0 || historyIdx == 0 {
+					fmt.Fprint(s.out, "\a")
+					lastTabInput = ""
+					continue
+				}
+				if historyIdx == len(s.history) {
+					currentDraft = string(lineRunes)
+				}
+				historyIdx--
+				lineRunes = []rune(s.history[historyIdx])
+				redrawLine(string(lineRunes))
+			case 'B': // Down
+				if len(s.history) == 0 || historyIdx >= len(s.history) {
+					fmt.Fprint(s.out, "\a")
+					lastTabInput = ""
+					continue
+				}
+				historyIdx++
+				if historyIdx == len(s.history) {
+					lineRunes = []rune(currentDraft)
+				} else {
+					lineRunes = []rune(s.history[historyIdx])
+				}
+				redrawLine(string(lineRunes))
+			default:
+				// Ignore unsupported escape sequences.
+			}
+			lastTabInput = ""
 		case '\r', '\n':
 			fmt.Fprint(s.out, "\r\n")
 			return string(lineRunes), false, nil
@@ -95,10 +144,14 @@ func (s *Shell) readInteractiveLine(reader *bufio.Reader) (string, bool, error) 
 			}
 			lineRunes = lineRunes[:len(lineRunes)-1]
 			fmt.Fprint(s.out, "\b \b")
+			historyIdx = len(s.history)
+			currentDraft = string(lineRunes)
 			lastTabInput = ""
 		default:
 			lineRunes = append(lineRunes, r)
 			fmt.Fprint(s.out, string(r))
+			historyIdx = len(s.history)
+			currentDraft = string(lineRunes)
 			lastTabInput = ""
 		}
 	}
